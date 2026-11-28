@@ -9,7 +9,9 @@
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" href="/icons/icon-192.png">
 <link rel="apple-touch-icon" href="/icons/icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Resume">
 <style>
 :root{
  --bg:#e8e5de;--bar:#1f2a37;--bar-2:#2a3747;--bar-line:#3d4b5e;
@@ -84,8 +86,28 @@ details.help[open] summary::before{content:"▾ "}
 
 #hint{display:none;background:#fef3c7;color:#78350f;padding:8px 16px;font-size:13px}
 
+/* ---------- Install app ---------- */
+button.install{display:inline-flex;align-items:center;gap:7px;border-color:var(--focus);color:#ccfbf1;font-weight:600}
+button.install:hover{background:#134e4a;border-color:var(--focus)}
+button.install[hidden]{display:none}
+dialog.install-dlg{border:0;border-radius:12px;padding:0;max-width:min(420px,calc(100vw - 32px));color:var(--ink);background:var(--pane);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+dialog.install-dlg::backdrop{background:rgba(15,23,32,.55)}
+.install-dlg .dh{display:flex;align-items:center;gap:12px;padding:18px 20px 6px}
+.install-dlg .dh img{width:44px;height:44px;border-radius:10px}
+.install-dlg h2{font-size:17px;margin:0}
+.install-dlg .dh small{display:block;color:var(--muted);font-size:12.5px;font-weight:400}
+.install-dlg ol{margin:10px 0 4px;padding:0 20px 0 42px}
+.install-dlg li{margin:9px 0;line-height:1.45}
+.install-dlg li svg{width:17px;height:17px;vertical-align:-3px;color:#2563eb}
+.install-dlg .note{margin:8px 20px 0;font-size:12.5px;color:var(--muted)}
+.install-dlg .df{display:flex;justify-content:flex-end;padding:14px 20px 18px}
+.install-dlg .df button{background:var(--accent);border-color:var(--accent);font-weight:600}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--bar);color:#fff;padding:10px 16px;border-radius:var(--radius);font-size:14px;box-shadow:0 6px 20px rgba(0,0,0,.3);z-index:10}
+.toast[hidden]{display:none}
+
 /* ---------- Responsive ---------- */
 @media(max-width:1100px){.field span{display:none}.brand small{display:none}}
+@media(max-width:420px){.install .long{display:none}}
 @media(max-width:800px){
  header{padding:8px 12px;gap:8px}
  .brand h1{font-size:15px}
@@ -105,7 +127,7 @@ details.help[open] summary::before{content:"▾ "}
 @media print{
  @page{size:A4;margin:12mm}
  body{display:block;background:#fff;padding:0}
- header,.tabs,#write,#hint,.pane-head{display:none!important}
+ header,.tabs,#write,#hint,.pane-head,.toast,dialog{display:none!important}
  main{display:block}#read{display:block!important}#view{display:block!important;padding:0;overflow:visible;background:#fff}
  .sheet{box-shadow:none;padding:0;min-height:0;max-width:none;border-radius:0}
  .t-modern{border-top-width:6px;padding-top:12px}
@@ -133,7 +155,7 @@ details.help[open] summary::before{content:"▾ "}
  </div>
  <div class="divider"></div>
  <div class="group">
-  <button id="install" hidden>Install app</button>
+  <button id="install" class="install" type="button" hidden title="Install Resume Builder on this device"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2.5"/><path d="M12 7v7m0 0-3-3m3 3 3-3M10 18h4"/></svg><span>Install<span class="long"> App</span></span></button>
   <button id="pdf" class="primary" title="Save as PDF (Ctrl+P)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14"/></svg>Save as PDF</button>
  </div>
 </header>
@@ -164,6 +186,13 @@ details.help[open] summary::before{content:"▾ "}
   <div id="view"><article id="sheet" class="sheet t-classic"></article></div>
  </section>
 </main>
+<dialog id="installDlg" class="install-dlg" aria-labelledby="installTitle">
+ <div class="dh"><img src="/icons/icon-192.png" alt=""><h2 id="installTitle">Install Resume Builder<small id="installSub">Add it to your Home Screen</small></h2></div>
+ <ol id="installSteps"></ol>
+ <p class="note">It opens full-screen like an app and works offline. Your resume stays on this device.</p>
+ <div class="df"><button type="button" id="installClose">Got it</button></div>
+</dialog>
+<div id="toast" class="toast" role="status" hidden></div>
 <script>
 // All sample people, emails, phone numbers, employers and links below are fictional.
 const SAMPLES={
@@ -300,13 +329,51 @@ document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
  document.querySelectorAll('.tabs button').forEach(x=>x.setAttribute('aria-selected',x===b));
  $('main').dataset.tab=b.dataset.t;
 });
-let dp;
-addEventListener('beforeinstallprompt',e=>{e.preventDefault();dp=e;$('#install').hidden=false});
-$('#install').onclick=async()=>{if(!dp)return;dp.prompt();await dp.userChoice;dp=null;$('#install').hidden=true};
-if(/iphone|ipad/i.test(navigator.userAgent)&&!navigator.standalone){
- const h=$('#hint');h.style.display='block';h.textContent='iPhone par install karne ke liye: Share → Add to Home Screen.';
- setTimeout(()=>h.style.display='none',9000);
+/* ---------- Install App ----------
+ Android / desktop Chrome & Edge: native prompt via beforeinstallprompt.
+ iPhone / iPad (no prompt API): instructions for Share > Add to Home Screen.
+ macOS Safari 17+: instructions for File > Add to Dock.
+ Hidden when already running as an installed app, or when the browser can't install. */
+const installBtn=$('#install'),dlg=$('#installDlg');
+const ua=navigator.userAgent;
+const isIOS=/iphone|ipad|ipod/i.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const isMacSafari=!isIOS&&/Macintosh/.test(ua)&&/Version\/(1[7-9]|[2-9]\d)/.test(ua)&&/Safari/.test(ua)&&!/Chrome|Chromium|Edg|Firefox/.test(ua);
+const standaloneMQ=matchMedia('(display-mode: standalone)');
+const isInstalled=()=>standaloneMQ.matches||navigator.standalone===true;
+let deferredPrompt=null;
+function toast(msg){const t=$('#toast');t.textContent=msg;t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>t.hidden=true,4000)}
+function updateInstallBtn(){installBtn.hidden=isInstalled()||!(deferredPrompt||isIOS||isMacSafari)}
+const shareIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="Share"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>';
+function showInstructions(){
+ const steps=isIOS?[
+   /CriOS|FxiOS|EdgiOS/.test(ua)?'Open this page in <b>Safari</b> (recommended).':'Make sure you are using <b>Safari</b>.',
+   'Tap the <b>Share</b> button '+shareIcon+' in the toolbar.',
+   'Scroll down and tap <b>Add to Home Screen</b>.',
+   'Tap <b>Add</b>. Resume Builder appears on your Home Screen.'
+  ]:[
+   'In the Safari menu bar, choose <b>File</b>.',
+   'Click <b>Add to Dock…</b>',
+   'Click <b>Add</b>. Resume Builder opens from your Dock like an app.'
+  ];
+ $('#installSub').textContent=isIOS?'Add it to your Home Screen':'Add it to your Dock';
+ $('#installSteps').innerHTML=steps.map(s=>'<li>'+s+'</li>').join('');
+ if(dlg.showModal)dlg.showModal();else alert($('#installSteps').innerText);
 }
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;updateInstallBtn()});
+installBtn.onclick=async()=>{
+ if(deferredPrompt){
+  const p=deferredPrompt;deferredPrompt=null;
+  p.prompt();
+  const {outcome}=await p.userChoice;
+  if(outcome!=='accepted')toast('Installation cancelled. You can install any time from this button or the browser menu.');
+  updateInstallBtn();
+ }else if(isIOS||isMacSafari)showInstructions();
+};
+addEventListener('appinstalled',()=>{deferredPrompt=null;installBtn.hidden=true;toast('Resume Builder installed. Open it from your Home Screen or apps list.')});
+$('#installClose').onclick=()=>dlg.close();
+dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close()});
+standaloneMQ.addEventListener?.('change',updateInstallBtn);
+updateInstallBtn();
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
 </script>
 </body>

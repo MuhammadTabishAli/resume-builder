@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Resume Builder</title>
+<meta name="theme-color" content="#1f2a37">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+:root{--bg:#e9e6df;--bar:#1f2a37;--ink:#1f2a37;--pane:#fbfaf7;--line:#cfcac0;--accent:#0f766e}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
+header{background:var(--bar);color:#fff;display:flex;gap:8px;align-items:center;padding:10px 12px;flex-wrap:wrap}
+header h1{font-size:17px;margin:0 auto 0 0;font-weight:650}
+select,button{font:inherit;border-radius:6px;border:1px solid #475569;background:#2c3a4b;color:#fff;padding:7px 11px;cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent)}
+button:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #5eead4;outline-offset:2px}
+.tabs{display:none}
+main{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr}
+#editor{width:100%;height:100%;border:0;resize:none;padding:16px;background:var(--pane);color:var(--ink);font:14px/1.6 ui-monospace,Menlo,Consolas,monospace;border-right:1px solid var(--line)}
+#view{overflow:auto;padding:20px}
+.sheet{background:#fff;max-width:794px;margin:0 auto;padding:44px 48px;min-height:1000px;box-shadow:0 2px 14px rgba(31,42,55,.18);color:#111;font-size:13px;line-height:1.5}
+.sheet h1{font-size:28px;margin:0 0 4px;line-height:1.15}
+.sheet h2{font-size:14px;margin:18px 0 6px;padding-bottom:3px;border-bottom:1.5px solid #111}
+.sheet h3{font-size:13.5px;margin:10px 0 2px}
+.sheet p{margin:3px 0}.sheet ul{margin:3px 0;padding-left:18px}.sheet li{margin:1px 0}
+.sheet a{color:inherit}.sheet hr{border:0;border-top:1px solid #bbb;margin:10px 0}
+.t-classic{font-family:Georgia,"Times New Roman",serif}
+.t-classic h1{text-align:center}.t-classic h1+p{text-align:center;color:#444}
+.t-classic h2{text-transform:uppercase;letter-spacing:.06em;font-size:12.5px}
+.t-modern{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;border-top:10px solid var(--accent)}
+.t-modern h1{color:var(--accent)}
+.t-modern h2{color:var(--accent);border-bottom:2px solid var(--accent)}
+.t-compact{font-family:system-ui,sans-serif;font-size:12px;line-height:1.38;padding:30px 36px}
+.t-compact h1{font-size:22px}.t-compact h2{font-size:12px;margin-top:11px;background:#eee;border:0;padding:2px 6px}
+#hint{display:none;background:#fef3c7;color:#78350f;padding:8px 12px;font-size:13px}
+@media(max-width:800px){
+ .tabs{display:flex;background:var(--bar)}
+ .tabs button{flex:1;border-radius:0;border:0;border-bottom:3px solid transparent;background:none;padding:10px}
+ .tabs button[aria-selected=true]{border-color:#5eead4}
+ main{grid-template-columns:1fr}
+ #editor,#view{display:none}
+ main[data-tab=edit] #editor{display:block}
+ main[data-tab=preview] #view{display:block}
+ #view{padding:10px}.sheet{padding:24px 20px;min-height:0}
+}
+@media print{
+ @page{margin:12mm}
+ body{display:block;background:#fff;padding:0}
+ header,.tabs,#editor,#hint{display:none!important}
+ main{display:block}#view{display:block!important;padding:0;overflow:visible}
+ .sheet{box-shadow:none;padding:0;min-height:0;max-width:none}
+ .t-modern{border-top-width:6px;padding-top:12px}
+}
+</style>
+</head>
+<body>
+<header>
+ <h1>Resume Builder</h1>
+ <select id="tpl" aria-label="Template">
+  <option value="classic">Classic</option><option value="modern">Modern</option><option value="compact">Compact</option>
+ </select>
+ <button id="sample">Sample</button>
+ <button id="install" hidden>Install app</button>
+ <button id="pdf" class="primary">Save as PDF</button>
+</header>
+<div id="hint"></div>
+<div class="tabs" role="tablist">
+ <button role="tab" data-t="edit" aria-selected="true">Write</button>
+ <button role="tab" data-t="preview" aria-selected="false">Preview</button>
+</div>
+<main data-tab="edit">
+ <textarea id="editor" spellcheck="false" aria-label="Resume in Markdown"></textarea>
+ <div id="view"><article id="sheet" class="sheet t-classic"></article></div>
+</main>
+<script>
+const SAMPLE=`# Ayesha Khan
+Karachi, Pakistan | ayesha@email.com | 0300-1234567 | [github.com/ayesha](https://github.com/ayesha)
+
+## Summary
+Frontend developer who builds fast, accessible web apps with React and Next.js.
+
+## Experience
+### Frontend Developer, Techworks (2023 - Present)
+- Rebuilt the checkout flow, **cutting load time by 40%**
+- Led a team of 3 interns on an internal dashboard
+
+## Projects
+### PSX Watchlist
+- Live stock watchlist with charts, installable as a PWA
+
+## Education
+### BS Computer Science, FAST-NUCES (2019 - 2023)
+
+## Skills
+JavaScript, TypeScript, React, Next.js, Tailwind, Git
+`;
+const $=s=>document.querySelector(s),ed=$('#editor'),sheet=$('#sheet');
+const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const inline=s=>esc(s)
+ .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,'<a href="$2">$1</a>')
+ .replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>')
+ .replace(/(^|[^*])\*(?!\s)(.+?)\*/g,'$1<em>$2</em>');
+function md(src){
+ let out='',list=false;
+ const close=()=>{if(list){out+='</ul>';list=false}};
+ for(const raw of src.split('\n')){
+  const l=raw.trimEnd();let m;
+  if(m=l.match(/^[-*]\s+(.*)/)){if(!list){out+='<ul>';list=true}out+='<li>'+inline(m[1])+'</li>';continue}
+  close();
+  if(m=l.match(/^(#{1,3})\s+(.*)/))out+=`<h${m[1].length}>${inline(m[2])}</h${m[1].length}>`;
+  else if(/^---+$/.test(l))out+='<hr>';
+  else if(l.trim())out+='<p>'+inline(l)+'</p>';
+ }
+ close();return out;
+}
+const save=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+const load=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+function render(){sheet.innerHTML=md(ed.value);save('rb-text',ed.value)}
+function setTpl(t){sheet.className='sheet t-'+t;$('#tpl').value=t;save('rb-tpl',t)}
+ed.value=load('rb-text')??SAMPLE;setTpl(load('rb-tpl')||'classic');render();
+ed.addEventListener('input',render);
+$('#tpl').onchange=e=>setTpl(e.target.value);
+$('#sample').onclick=()=>{if(confirm('Replace your resume with the sample?')){ed.value=SAMPLE;render()}};
+$('#pdf').onclick=()=>{document.title=(ed.value.match(/^#\s+(.*)/m)||[,'Resume'])[1]+' - Resume';window.print()};
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
+ document.querySelectorAll('.tabs button').forEach(x=>x.setAttribute('aria-selected',x===b));
+ $('main').dataset.tab=b.dataset.t;
+});
+let dp;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();dp=e;$('#install').hidden=false});
+$('#install').onclick=async()=>{if(!dp)return;dp.prompt();await dp.userChoice;dp=null;$('#install').hidden=true};
+if(/iphone|ipad/i.test(navigator.userAgent)&&!navigator.standalone){
+ const h=$('#hint');h.style.display='block';h.textContent='iPhone par install karne ke liye: Share → Add to Home Screen.';
+ setTimeout(()=>h.style.display='none',9000);
+}
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
+</script>
+</body>
+</html>

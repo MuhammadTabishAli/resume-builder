@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Resume Builder</title>
+<meta name="description" content="Write your resume in Markdown, preview live, save as PDF.">
+<meta name="theme-color" content="#1f2a37">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+:root{
+ --bg:#e8e5de;--bar:#1f2a37;--bar-2:#2a3747;--bar-line:#3d4b5e;
+ --ink:#1f2a37;--muted:#5b6675;--pane:#fbfaf7;--pane-head:#f3f1ec;--line:#d8d3c9;
+ --accent:#0f766e;--accent-hi:#115e59;--focus:#5eead4;--radius:8px
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
+
+/* ---------- Top bar ---------- */
+header{background:var(--bar);color:#fff;display:flex;gap:10px;align-items:center;padding:10px 16px;flex-wrap:wrap;box-shadow:0 1px 0 rgba(0,0,0,.25)}
+.brand{display:flex;align-items:center;gap:10px;margin-right:auto;min-width:0}
+.brand img{width:30px;height:30px;border-radius:7px;flex:none}
+.brand h1{font-size:16px;margin:0;font-weight:650;letter-spacing:.01em;white-space:nowrap}
+.brand small{display:block;font-size:11.5px;color:#a9b4c2;font-weight:400;letter-spacing:0}
+.group{display:flex;align-items:center;gap:8px}
+.field{display:flex;align-items:center;gap:6px;font-size:12.5px;color:#c3ccd7}
+select,button{font:inherit;font-size:14px;border-radius:var(--radius);border:1px solid var(--bar-line);background:var(--bar-2);color:#fff;padding:7px 12px;cursor:pointer;transition:background .15s,border-color .15s}
+select{padding-right:28px;appearance:none;background-image:linear-gradient(45deg,transparent 50%,#c3ccd7 50%),linear-gradient(135deg,#c3ccd7 50%,transparent 50%);background-position:calc(100% - 15px) 50%,calc(100% - 10px) 50%;background-size:5px 5px;background-repeat:no-repeat}
+select:hover,button:hover{background-color:#34445a;border-color:#56667c}
+button.primary{background:var(--accent);border-color:var(--accent);font-weight:600;display:inline-flex;align-items:center;gap:7px}
+button.primary:hover{background:var(--accent-hi);border-color:var(--accent-hi)}
+button svg{width:16px;height:16px;flex:none}
+button:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.divider{width:1px;height:26px;background:var(--bar-line)}
+#sample{max-width:230px;text-overflow:ellipsis}
+
+/* ---------- Mobile tabs ---------- */
+.tabs{display:none}
+
+/* ---------- Workspace ---------- */
+main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(320px,1fr) minmax(0,1.15fr)}
+.pane{display:flex;flex-direction:column;min-height:0;min-width:0}
+.pane-head{display:flex;align-items:center;gap:10px;padding:8px 16px;font-size:12px;color:var(--muted);border-bottom:1px solid var(--line);background:var(--pane-head);min-height:38px}
+.pane-head b{color:var(--ink);font-weight:600;text-transform:uppercase;letter-spacing:.07em;font-size:11.5px}
+.pane-head .spacer{flex:1}
+.status{display:inline-flex;align-items:center;gap:5px}
+.status::before{content:"";width:7px;height:7px;border-radius:50%;background:#16a34a}
+.status.saving::before{background:#d97706}
+#write{background:var(--pane);border-right:1px solid var(--line)}
+#editor{flex:1;width:100%;min-height:0;border:0;resize:none;padding:18px 20px;background:var(--pane);color:var(--ink);font:13.5px/1.7 ui-monospace,"Cascadia Code",Menlo,Consolas,monospace;tab-size:2}
+#editor:focus-visible{outline:none;box-shadow:inset 0 0 0 2px var(--focus)}
+details.help{border-top:1px solid var(--line);background:var(--pane-head);font-size:12.5px;color:var(--muted)}
+details.help summary{cursor:pointer;padding:8px 16px;font-weight:600;color:var(--ink);list-style:none}
+details.help summary::-webkit-details-marker{display:none}
+details.help summary::before{content:"▸ ";color:var(--muted)}
+details.help[open] summary::before{content:"▾ "}
+.help-grid{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;padding:0 16px 12px}
+.help-grid code{font:12px ui-monospace,Menlo,Consolas,monospace;background:#fff;border:1px solid var(--line);border-radius:4px;padding:1px 5px;color:var(--ink);white-space:nowrap}
+#view{flex:1;overflow:auto;padding:28px 24px 48px;background:var(--bg)}
+
+/* ---------- Resume sheet (A4 proportions) ---------- */
+.sheet{background:#fff;max-width:794px;margin:0 auto;padding:48px 54px;min-height:1123px;box-shadow:0 1px 3px rgba(31,42,55,.12),0 8px 28px rgba(31,42,55,.14);border-radius:2px;color:#111;font-size:13px;line-height:1.5}
+.sheet h1{font-size:28px;margin:0 0 4px;line-height:1.15;letter-spacing:-.01em}
+.sheet h2{font-size:14px;margin:18px 0 6px;padding-bottom:3px;border-bottom:1.5px solid #111}
+.sheet h3{font-size:13.5px;margin:10px 0 2px;display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.sheet h3 .date{font-weight:400;font-size:12.5px;color:#555;white-space:nowrap;flex:none}
+.sheet p{margin:3px 0}.sheet ul{margin:3px 0;padding-left:18px}.sheet li{margin:1.5px 0}
+.sheet a{color:inherit}.sheet hr{border:0;border-top:1px solid #bbb;margin:10px 0}
+.sheet h1+p{color:#444}
+.t-classic{font-family:Georgia,"Times New Roman",serif}
+.t-classic h1{text-align:center}.t-classic h1+p{text-align:center}
+.t-classic h2{text-transform:uppercase;letter-spacing:.06em;font-size:12.5px}
+.t-modern{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;border-top:10px solid var(--accent)}
+.t-modern h1{color:var(--accent)}
+.t-modern h2{color:var(--accent);border-bottom:2px solid var(--accent);text-transform:uppercase;letter-spacing:.05em;font-size:12.5px}
+.t-compact{font-family:system-ui,sans-serif;font-size:12px;line-height:1.38;padding:32px 38px}
+.t-compact h1{font-size:22px}.t-compact h2{font-size:12px;margin-top:11px;background:#eee;border:0;padding:2px 6px}
+.t-compact h3 .date{font-size:11.5px}
+.empty{color:#8a94a3;text-align:center;padding-top:120px;font-family:system-ui,sans-serif}
+
+#hint{display:none;background:#fef3c7;color:#78350f;padding:8px 16px;font-size:13px}
+
+/* ---------- Responsive ---------- */
+@media(max-width:1100px){.field span{display:none}.brand small{display:none}}
+@media(max-width:800px){
+ header{padding:8px 12px;gap:8px}
+ .brand h1{font-size:15px}
+ .selects{order:2;flex-basis:100%}
+ .selects .field{flex:1;min-width:0}
+ .selects select{width:100%;max-width:none}
+ .divider{display:none}
+ .tabs{display:flex;background:var(--bar)}
+ .tabs button{flex:1;border-radius:0;border:0;border-bottom:3px solid transparent;background:none;padding:10px;color:#c3ccd7}
+ .tabs button[aria-selected=true]{border-color:var(--focus);color:#fff}
+ main{grid-template-columns:1fr}
+ .pane{display:none}
+ main[data-tab=edit] #write{display:flex;border-right:0}
+ main[data-tab=preview] #read{display:flex}
+ #view{padding:12px}.sheet{padding:26px 22px;min-height:0}
+}
+@media print{
+ @page{size:A4;margin:12mm}
+ body{display:block;background:#fff;padding:0}
+ header,.tabs,#write,#hint,.pane-head{display:none!important}
+ main{display:block}#read{display:block!important}#view{display:block!important;padding:0;overflow:visible;background:#fff}
+ .sheet{box-shadow:none;padding:0;min-height:0;max-width:none;border-radius:0}
+ .t-modern{border-top-width:6px;padding-top:12px}
+ .sheet h2,.sheet h3{break-after:avoid}.sheet li{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<header>
+ <div class="brand">
+  <img src="/icons/icon-192.png" alt="">
+  <h1>Resume Builder<small>Write in Markdown · Preview live · Save as PDF</small></h1>
+ </div>
+ <div class="group selects">
+  <label class="field"><span>Template</span>
+   <select id="tpl" aria-label="Template">
+    <option value="classic">Classic</option><option value="modern">Modern</option><option value="compact">Compact</option>
+   </select>
+  </label>
+  <label class="field"><span>Sample</span>
+   <select id="sample" aria-label="Load a sample resume">
+    <option value="">Load sample…</option>
+   </select>
+  </label>
+ </div>
+ <div class="divider"></div>
+ <div class="group">
+  <button id="install" hidden>Install app</button>
+  <button id="pdf" class="primary" title="Save as PDF (Ctrl+P)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14"/></svg>Save as PDF</button>
+ </div>
+</header>
+<div id="hint"></div>
+<div class="tabs" role="tablist">
+ <button role="tab" data-t="edit" aria-selected="true">Write</button>
+ <button role="tab" data-t="preview" aria-selected="false">Preview</button>
+</div>
+<main data-tab="edit">
+ <section class="pane" id="write" aria-label="Editor">
+  <div class="pane-head"><b>Markdown</b><span class="spacer"></span><span id="count">0 words</span><span id="status" class="status">Saved</span></div>
+  <textarea id="editor" spellcheck="false" aria-label="Resume in Markdown"></textarea>
+  <details class="help">
+   <summary>Formatting guide</summary>
+   <div class="help-grid">
+    <code># Name</code><span>Your name (top heading)</span>
+    <code>## Experience</code><span>Section heading</span>
+    <code>### Role, Company (2023 - Present)</code><span>Entry — dates in brackets go to the right</span>
+    <code>- Did a thing</code><span>Bullet point</span>
+    <code>**bold**  *italic*</code><span>Emphasis</span>
+    <code>[text](https://…)</code><span>Link</span>
+    <code>---</code><span>Divider line</span>
+   </div>
+  </details>
+ </section>
+ <section class="pane" id="read" aria-label="Preview">
+  <div class="pane-head"><b>Preview</b><span class="spacer"></span><span>A4 · what you see is what prints</span></div>
+  <div id="view"><article id="sheet" class="sheet t-classic"></article></div>
+ </section>
+</main>
+<script>
+// All sample people, emails, phone numbers, employers and links below are fictional.
+const SAMPLES={
+ developer:{label:'Software Engineer — Muhammad Tabish Ali',text:`# Muhammad Tabish Ali
+Lahore, Pakistan | tabish.ali@example.com | +92 300 0000000 | [github.com/example-tabish](https://github.com/example-tabish)
+
+## Summary
+Full-stack engineer with 4+ years building fast, accessible web apps with React, Next.js and Node.js. Comfortable owning features end to end, from database design to polished UI.
+
+## Experience
+### Senior Frontend Engineer, Brightlane Software (2023 - Present)
+- Rebuilt the checkout flow in Next.js, **cutting page load time by 40%**
+- Introduced a shared component library used by 4 product teams
+- Mentor 3 junior developers through code reviews and pairing
+
+### Software Engineer, Northpeak Labs (2021 - 2023)
+- Built a REST + GraphQL API in Node.js serving 50k daily users
+- Set up CI/CD with automated tests, reducing release time from days to hours
+
+## Projects
+### Market Watchlist
+- Live stock watchlist with charts, installable as a PWA, works offline
+
+### Resume Builder
+- Markdown resume editor with live preview, three templates and one-click PDF export
+
+## Education
+### BS Computer Science, Riverside Institute of Technology (2017 - 2021)
+
+## Skills
+JavaScript, TypeScript, React, Next.js, Node.js, PostgreSQL, Tailwind CSS, Git, Docker
+`},
+ analyst:{label:'Data Analyst — Sara Mahmood',text:`# Sara Mahmood
+Islamabad, Pakistan | sara.mahmood@example.com | +92 321 0000000 | [linkedin.com/in/example-sara](https://linkedin.com/in/example-sara)
+
+## Summary
+Data analyst who turns messy business data into clear dashboards and decisions. Strong in SQL, Python and stakeholder communication.
+
+## Experience
+### Data Analyst, Crescent Retail Group (2022 - Present)
+- Built a sales dashboard in Power BI now used weekly by **12 regional managers**
+- Automated monthly reporting with Python, saving roughly 20 hours a month
+- Identified slow-moving stock that freed up 8% of warehouse space
+
+### Junior Analyst, Bluewater Insights (2020 - 2022)
+- Cleaned and merged survey data for 30+ client research projects
+- Wrote SQL queries and reports for the customer-retention team
+
+## Education
+### BSc Statistics, Greenfield University (2016 - 2020)
+
+## Certifications
+- Google Data Analytics Certificate (2021)
+
+## Skills
+SQL, Python (pandas), Power BI, Excel, Tableau, A/B testing, Data storytelling
+`},
+ marketing:{label:'Marketing Manager — Bilal Raza',text:`# Bilal Raza
+Karachi, Pakistan | bilal.raza@example.com | +92 333 0000000 | [portfolio.example.com/bilal](https://portfolio.example.com/bilal)
+
+## Summary
+Digital marketing manager with 6 years growing consumer brands through paid social, SEO and content. Data-driven, budget-conscious and comfortable leading small teams.
+
+## Experience
+### Marketing Manager, Sunrise Foods (2021 - Present)
+- Grew online orders **3x in 18 months** through paid social and influencer campaigns
+- Manage a PKR 2M monthly ad budget and a team of 4
+- Launched the brand's first loyalty programme, reaching 25k members
+
+### Digital Marketing Executive, Harbor Media Agency (2018 - 2021)
+- Ran search and social campaigns for 10+ clients across retail and education
+- Lifted organic traffic 60% for a key client through an SEO content plan
+
+## Education
+### BBA Marketing, Coastal Business School (2014 - 2018)
+
+## Skills
+Meta Ads, Google Ads, SEO, Content strategy, Email marketing, GA4, Canva, Team leadership
+`}
+};
+const SAMPLE=SAMPLES.developer.text;
+
+const $=s=>document.querySelector(s),ed=$('#editor'),sheet=$('#sheet');
+const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const inline=s=>esc(s)
+ .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,'<a href="$2">$1</a>')
+ .replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>')
+ .replace(/(^|[^*])\*(?!\s)(.+?)\*/g,'$1<em>$2</em>');
+function heading(n,text){
+ // "### Role, Company (2023 - Present)" -> title left, dates right
+ const d=n===3&&text.match(/^(.*\S)\s+\(([^()]*\d[^()]*)\)$/);
+ return d?`<h3><span>${inline(d[1])}</span><span class="date">${inline(d[2])}</span></h3>`:`<h${n}>${inline(text)}</h${n}>`;
+}
+function md(src){
+ let out='',list=false;
+ const close=()=>{if(list){out+='</ul>';list=false}};
+ for(const raw of src.split('\n')){
+  const l=raw.trimEnd();let m;
+  if(m=l.match(/^[-*]\s+(.*)/)){if(!list){out+='<ul>';list=true}out+='<li>'+inline(m[1])+'</li>';continue}
+  close();
+  if(m=l.match(/^(#{1,3})\s+(.*)/))out+=heading(m[1].length,m[2]);
+  else if(/^---+$/.test(l))out+='<hr>';
+  else if(l.trim())out+='<p>'+inline(l)+'</p>';
+ }
+ close();return out;
+}
+const save=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+const load=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+let saveTimer;
+function render(){
+ const html=md(ed.value);
+ sheet.innerHTML=html||'<p class="empty">Start typing on the left — your resume appears here.</p>';
+ const w=(ed.value.match(/[A-Za-z0-9À-￿]+/g)||[]).length;
+ $('#count').textContent=w+(w===1?' word':' words');
+ const st=$('#status');st.textContent='Saving…';st.classList.add('saving');
+ clearTimeout(saveTimer);
+ saveTimer=setTimeout(()=>{save('rb-text',ed.value);st.textContent='Saved';st.classList.remove('saving')},300);
+}
+function setTpl(t){if(!['classic','modern','compact'].includes(t))t='classic';sheet.className='sheet t-'+t;$('#tpl').value=t;save('rb-tpl',t)}
+
+const sel=$('#sample');
+for(const[k,s]of Object.entries(SAMPLES))sel.add(new Option(s.label,k));
+ed.value=load('rb-text')??SAMPLE;setTpl(load('rb-tpl')||'classic');render();
+ed.addEventListener('input',render);
+addEventListener('beforeunload',()=>save('rb-text',ed.value));
+$('#tpl').onchange=e=>setTpl(e.target.value);
+sel.onchange=()=>{
+ const s=SAMPLES[sel.value];sel.value='';
+ if(s&&(ed.value.trim()===''||confirm('Replace your resume with the "'+s.label+'" sample?'))){ed.value=s.text;render();ed.scrollTop=0}
+};
+$('#pdf').onclick=()=>{save('rb-text',ed.value);document.title=(ed.value.match(/^#\s+(.*)/m)||[,'Resume'])[1]+' - Resume';window.print()};
+addEventListener('afterprint',()=>{document.title='Resume Builder'});
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
+ document.querySelectorAll('.tabs button').forEach(x=>x.setAttribute('aria-selected',x===b));
+ $('main').dataset.tab=b.dataset.t;
+});
+let dp;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();dp=e;$('#install').hidden=false});
+$('#install').onclick=async()=>{if(!dp)return;dp.prompt();await dp.userChoice;dp=null;$('#install').hidden=true};
+if(/iphone|ipad/i.test(navigator.userAgent)&&!navigator.standalone){
+ const h=$('#hint');h.style.display='block';h.textContent='iPhone par install karne ke liye: Share → Add to Home Screen.';
+ setTimeout(()=>h.style.display='none',9000);
+}
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
+</script>
+</body>
+</html>
